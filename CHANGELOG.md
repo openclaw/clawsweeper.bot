@@ -2,11 +2,16 @@
 
 ## Unreleased
 
-- Pin the shared source-release workflow to a reviewed commit with complete release listing and exact-byte draft retry checks.
-- Restore CI after the keyless OIDC dispatch migration with updated command coverage, synthetic intake failure tests, and current dispatch documentation.
-- Update CI checkout to v7.0.1 for dependency security fixes and safer fork handling.
+## 1.1.0 — 2026-12-05
+
+**Highlights:** Add keyless OIDC dispatch and more comment commands, keep commands reliable, and update checkout for security fixes.
+
+- Add keyless OIDC intake and support status, explanation, approval, stop, fix, build, and implementation comment commands without stored App credentials.
 - Ignore maintainer opt-in reminders in the comment prefilter so quoted commands do not queue another dispatch. Thanks @SebTardif (#4).
 - Keep comment commands dispatching when the optional target acknowledgement token cannot be minted. Thanks @SebTardif (#5).
+- Update CI checkout to v7.0.1 for dependency security fixes and safer fork handling.
+- Restore CI after the keyless OIDC dispatch migration with updated command coverage, synthetic intake failure tests, and current dispatch documentation.
+- Pin the shared source-release workflow to a reviewed commit with complete release listing and exact-byte draft retry checks.
 
 ## 1.0.1 — 2026-10-16
 
