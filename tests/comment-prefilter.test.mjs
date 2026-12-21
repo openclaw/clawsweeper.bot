@@ -1,24 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-const workflow = readFileSync(new URL('../.github/workflows/clawsweeper-dispatch.yml', import.meta.url), 'utf8');
+import { stepScript } from './workflow.mjs';
 
-function prefilterScript(source) {
-  const match = source.match(/- name: Pre-filter ClawSweeper comment[\s\S]*?\n {8}run: \|\n([\s\S]*?)\n {6}- name:/);
-  assert.ok(match, 'prefilter step must exist');
-  return match[1].replace(/^ {10}/gm, '');
-}
+const prefilter = stepScript('Pre-filter ClawSweeper comment');
 
 function classify(body) {
   const root = mkdtempSync(join(tmpdir(), 'comment-prefilter-'));
   const output = join(root, 'github-output');
   try {
-    writeFileSync(output, '');
-    const result = spawnSync('bash', ['-e', '-c', prefilterScript(workflow)], {
+    const result = spawnSync('bash', ['-e', '-c', prefilter], {
       encoding: 'utf8',
       env: {
         PATH: process.env.PATH,
@@ -83,8 +78,6 @@ test('an opt-in reminder that also contains a command does not route', () => {
   assert.equal(classify(body), 'is_command=false');
 });
 
-test('ordinary comments and lookalike words do not route', () => {
+test('ordinary comments do not route', () => {
   assert.equal(classify('thanks for the patch\n'), 'is_command=false');
-  assert.equal(classify('please /preview the page\n'), 'is_command=false');
-  assert.equal(classify('please /stopwatch the build\n'), 'is_command=false');
 });

@@ -6,7 +6,7 @@
   "homepage": "https://clawsweeper.bot",
   "repository": {
     "type": "git",
-    "url": "https://github.com/openclaw/clawsweeper"
+    "url": "https://github.com/openclaw/clawsweeper.bot"
   },
   "license": "MIT",
   "scripts": {

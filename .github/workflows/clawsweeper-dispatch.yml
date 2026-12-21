@@ -48,32 +48,45 @@ jobs:
             echo "is_command=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Dispatch exact ClawSweeper review
-        if: ${{ github.event_name != 'issue_comment' }}
+      - name: Dispatch ClawSweeper event
+        if: ${{ github.event_name != 'issue_comment' || steps.comment_filter.outputs.is_command == 'true' }}
         env:
           TARGET_REPO: ${{ github.repository }}
           TARGET_BRANCH: ${{ github.event.repository.default_branch }}
           ITEM_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          COMMENT_ID: ${{ github.event.comment.id }}
           ITEM_KIND: ${{ github.event_name == 'pull_request_target' && 'pull_request' || 'issue' }}
           SOURCE_EVENT: ${{ github.event_name }}
           SOURCE_ACTION: ${{ github.event.action }}
           TARGET_DISPATCH_URL: https://clawsweeper.openclaw.ai/github/target-dispatch
         run: |
           set -euo pipefail
-          source_identity_json="$(node <<'NODE'
+          if [[ "$SOURCE_EVENT" == issue_comment ]]; then
+            client_payload="$(jq -nc \
+              --arg target_repo "$TARGET_REPO" \
+              --argjson item_number "$ITEM_NUMBER" \
+              --argjson comment_id "$COMMENT_ID" \
+              --arg source_action "$SOURCE_ACTION" \
+              '{target_repo:$target_repo,item_number:$item_number,comment_id:$comment_id,source_event:"issue_comment",source_action:$source_action}')"
+          else
+            client_payload="$(node <<'NODE'
           const crypto = require("node:crypto");
           const fs = require("node:fs");
           const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
-          const pullRequest = event.pull_request && typeof event.pull_request === "object"
-            ? event.pull_request
-            : {};
-          const issue = event.issue && typeof event.issue === "object" ? event.issue : {};
-          const source = process.env.ITEM_KIND === "pull_request" ? pullRequest : issue;
-          const headSha = String(pullRequest.head?.sha || "").trim().toLowerCase();
-          const baseSha = String(pullRequest.base?.sha || "").trim().toLowerCase();
-          const updatedAt = String(pullRequest.updated_at || "").trim();
+          const isPullRequest = process.env.ITEM_KIND === "pull_request";
+          const source = (isPullRequest ? event.pull_request : event.issue) ?? {};
           const queueClaim = {};
-          const result = { queue_claim: queueClaim };
+          const result = {
+            target_repo: process.env.TARGET_REPO,
+            target_branch: process.env.TARGET_BRANCH,
+            item_number: Number(process.env.ITEM_NUMBER),
+            item_kind: process.env.ITEM_KIND,
+            source_event: process.env.SOURCE_EVENT,
+            source_action: process.env.SOURCE_ACTION,
+            supersedes_in_progress: JSON.parse(process.env.SUPERSEDES_IN_PROGRESS),
+            queue_claim: queueClaim,
+          };
+          const digest = value => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex");
           const sourceUpdatedAt = String(source.updated_at || "").trim();
           if (sourceUpdatedAt && Number.isFinite(Date.parse(sourceUpdatedAt))) {
             queueClaim.source_updated_at = sourceUpdatedAt;
@@ -114,116 +127,38 @@ jobs:
                   }),
               ),
             ].sort();
-            queueClaim.source_content_revision = crypto
-              .createHash("sha256")
-              .update(
-                JSON.stringify({
-                  version: 2,
-                  title: source.title,
-                  body: source.body || "",
-                  locked: source.locked,
-                  close_guard_labels: labels,
-                }),
-              )
-              .digest("hex");
+            queueClaim.source_content_revision = digest({
+              version: 2,
+              title: source.title,
+              body: source.body || "",
+              locked: source.locked,
+              close_guard_labels: labels,
+            });
           }
-          if (process.env.ITEM_KIND === "pull_request") {
+          if (isPullRequest) {
+            const headSha = String(source.head?.sha || "").trim().toLowerCase();
+            const baseSha = String(source.base?.sha || "").trim().toLowerCase();
             if (/^[0-9a-f]{40}$/.test(headSha)) queueClaim.source_head_sha = headSha;
             if (/^[0-9a-f]{40}$/.test(baseSha)) queueClaim.source_base_sha = baseSha;
-            if (typeof pullRequest.draft === "boolean") {
-              queueClaim.source_is_draft = pullRequest.draft;
+            if (typeof source.draft === "boolean") queueClaim.source_is_draft = source.draft;
+            if (queueClaim.source_head_sha && sourceUpdatedAt) {
+              result.ingress_route = "target_dispatcher";
+              result.ingress_fingerprint = digest({
+                version: 1,
+                target_repo: result.target_repo.toLowerCase(),
+                item_number: result.item_number,
+                action: result.source_action,
+                head_sha: headSha,
+                updated_at: sourceUpdatedAt,
+                body: typeof source.body === "string" ? source.body : "",
+                label: String(event.label?.name || ""),
+              });
             }
           }
-          if (
-            process.env.ITEM_KIND !== "pull_request" ||
-            !/^[0-9a-f]{40}$/.test(headSha) ||
-            !updatedAt
-          ) {
-            process.stdout.write(JSON.stringify(result));
-          } else {
-            result.ingress_route = "target_dispatcher";
-            result.ingress_fingerprint = crypto
-              .createHash("sha256")
-              .update(
-                JSON.stringify({
-                  version: 1,
-                  target_repo: String(process.env.TARGET_REPO || "").toLowerCase(),
-                  item_number: Number(process.env.ITEM_NUMBER),
-                  action: String(process.env.SOURCE_ACTION || ""),
-                  head_sha: headSha,
-                  updated_at: updatedAt,
-                  body: typeof pullRequest.body === "string" ? pullRequest.body : "",
-                  label: String(event.label?.name || ""),
-                }),
-              )
-              .digest("hex");
-            process.stdout.write(JSON.stringify(result));
-          }
+          process.stdout.write(JSON.stringify(result));
           NODE
-          )"
-          client_payload="$(jq -nc \
-            --arg target_repo "$TARGET_REPO" \
-            --arg target_branch "$TARGET_BRANCH" \
-            --argjson item_number "$ITEM_NUMBER" \
-            --arg item_kind "$ITEM_KIND" \
-            --arg source_event "$SOURCE_EVENT" \
-            --arg source_action "$SOURCE_ACTION" \
-            --argjson source_identity "$source_identity_json" \
-            --argjson supersedes_in_progress "$SUPERSEDES_IN_PROGRESS" \
-            '{target_repo:$target_repo,target_branch:$target_branch,item_number:$item_number,item_kind:$item_kind,source_event:$source_event,source_action:$source_action,supersedes_in_progress:$supersedes_in_progress} + $source_identity')"
-          # The App webhook remains an independent delivery route.
-          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] &&
-            [ -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ] &&
-            oidc_token="$(curl --fail --silent --show-error --connect-timeout 5 --max-time 15 \
-              --header "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-              --get --data-urlencode "audience=$TARGET_DISPATCH_URL" \
-              "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er '.value | strings | select(length > 0)')" &&
-            [ -n "$oidc_token" ]; then
-            echo "::add-mask::$oidc_token"
-            direct_body="$RUNNER_TEMP/clawsweeper-direct-intake.json"
-            if direct_status="$(curl --silent --show-error --connect-timeout 5 --max-time 20 \
-              --request POST \
-              --header "authorization: Bearer $oidc_token" \
-              --header "content-type: application/json" \
-              --data "$client_payload" \
-              --output "$direct_body" \
-              --write-out '%{http_code}' \
-              "$TARGET_DISPATCH_URL")" &&
-              [[ "$direct_status" == 2[0-9][0-9] ]]; then
-              echo "Queued ClawSweeper intake directly: $(jq -c . "$direct_body" 2>/dev/null || echo '{}')"
-              exit 0
-            fi
-            # Only non-transient 4xx is a deliberate refusal; the App webhook covers it.
-            # Timeouts, throttling, and verifier/Worker failures must stay re-runnable.
-            if [[ "${direct_status:-}" == 4[0-9][0-9] && "$direct_status" != 408 && "$direct_status" != 429 ]]; then
-              echo "::warning::ClawSweeper intake declined this event (HTTP $direct_status); the App webhook route still applies."
-              exit 0
-            fi
-            echo "::error::ClawSweeper intake unavailable (HTTP ${direct_status:-none}); re-run this job after the Worker recovers."
-          else
-            echo "::error::ClawSweeper OIDC token unavailable; the dispatch job needs id-token: write."
+            )"
           fi
-          exit 1
-      - name: Dispatch ClawSweeper comment
-        if: >-
-          ${{
-            github.event_name == 'issue_comment' &&
-            steps.comment_filter.outputs.is_command == 'true'
-          }}
-        env:
-          TARGET_REPO: ${{ github.repository }}
-          ITEM_NUMBER: ${{ github.event.issue.number }}
-          COMMENT_ID: ${{ github.event.comment.id }}
-          SOURCE_ACTION: ${{ github.event.action }}
-          TARGET_DISPATCH_URL: https://clawsweeper.openclaw.ai/github/target-dispatch
-        run: |
-          set -euo pipefail
-          client_payload="$(jq -nc \
-            --arg target_repo "$TARGET_REPO" \
-            --argjson item_number "$ITEM_NUMBER" \
-            --argjson comment_id "$COMMENT_ID" \
-            --arg source_action "$SOURCE_ACTION" \
-            '{target_repo:$target_repo,item_number:$item_number,comment_id:$comment_id,source_event:"issue_comment",source_action:$source_action}')"
           # The App webhook remains an independent delivery route.
           if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] &&
             [ -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ] &&
@@ -241,16 +176,16 @@ jobs:
               --data "$client_payload" \
               --output "$direct_body" \
               --write-out '%{http_code}' \
-              "$TARGET_DISPATCH_URL")" &&
-              [[ "$direct_status" == 2[0-9][0-9] ]]; then
-              echo "Queued ClawSweeper intake directly: $(jq -c . "$direct_body" 2>/dev/null || echo '{}')"
-              exit 0
-            fi
-            # Only non-transient 4xx is a deliberate refusal; the App webhook covers it.
-            # Timeouts, throttling, and verifier/Worker failures must stay re-runnable.
-            if [[ "${direct_status:-}" == 4[0-9][0-9] && "$direct_status" != 408 && "$direct_status" != 429 ]]; then
-              echo "::warning::ClawSweeper intake declined this event (HTTP $direct_status); the App webhook route still applies."
-              exit 0
+              "$TARGET_DISPATCH_URL")"; then
+              case "$direct_status" in
+                2[0-9][0-9])
+                  echo "Queued ClawSweeper intake directly: $(jq -c . "$direct_body" 2>/dev/null || echo '{}')"
+                  exit 0 ;;
+                408|429) ;; # Keep timeouts and throttling retryable.
+                4[0-9][0-9])
+                  echo "::warning::ClawSweeper intake declined this event (HTTP $direct_status); the App webhook route still applies."
+                  exit 0 ;;
+              esac
             fi
             echo "::error::ClawSweeper intake unavailable (HTTP ${direct_status:-none}); re-run this job after the Worker recovers."
           else
