@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+## 1.1.1 — 2026-12-21
+
+**Highlights:** You can now retry a ClawSweeper dispatch if the connection drops after the server sends an HTTP error status.
+
 - Keep ClawSweeper dispatch retryable when a transfer fails after receiving an HTTP refusal.
 - Pin the shared source-release workflow to v1.13.1 so CI verification covers all check suites.
+
 ## 1.1.0 — 2026-12-05
 
 **Highlights:** Add keyless OIDC dispatch and more comment commands, keep commands reliable, and update checkout for security fixes.
