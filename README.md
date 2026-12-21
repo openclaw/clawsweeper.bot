@@ -1,23 +1,9 @@
 # clawsweeper.bot
 
-The landing page for **[ClawSweeper](https://github.com/openclaw/clawsweeper)** —
-the cleanup crab of OpenClaw. ClawSweeper scans every open issue and pull
-request weekly, writes one durable review comment per item, and proposes a
-close only when the evidence is strong.
-
-→ <https://clawsweeper.bot>
-
-## What's here
-
-A single-page editorial site. Static HTML and CSS — no build step, no
-JavaScript runtime, no analytics. Deploys directly to Vercel.
-
-| File           | Purpose                                                  |
-|----------------|----------------------------------------------------------|
-| `index.html`   | Page markup                                              |
-| `style.css`    | Abyssal archival theme, hairline rules, hero motion      |
-| `vercel.json`  | Clean URLs, security headers, cache policy               |
-| `package.json` | Local preview and workflow regression test scripts |
+The [ClawSweeper site](https://clawsweeper.bot) is static HTML and CSS.
+Vercel serves `index.html` and `style.css` directly from `main` using the
+headers in `vercel.json`. The [bot](https://github.com/openclaw/clawsweeper)
+lives in a separate repository.
 
 ## Local preview
 
@@ -49,26 +35,17 @@ the shared router to authorize and process.
 
 Dispatch uses GitHub Actions OIDC with `id-token: write` to authenticate to the
 ClawSweeper intake endpoint; no stored App key or acknowledgement token is needed.
-The App webhook remains an independent delivery route. Successful intake and
-deliberate non-transient HTTP 4xx refusals complete the job. Missing OIDC tokens,
-network failures, HTTP 408/429, and server failures fail the job so it can be rerun.
+The App webhook remains an independent delivery route. The receiver requires
+`pull_request_target` for direct PR dispatch. Where GitHub blocks that event,
+PRs rely on the App webhook. See the [intake contract](https://github.com/openclaw/clawsweeper/blob/main/docs/target-dispatcher.md#direct-queue-intake).
+
+Successful intake and complete, non-transient HTTP 4xx refusals finish the job.
+A transfer failure fails the job even if HTTP headers arrived. Missing OIDC
+tokens, HTTP 408/429 and server failures also leave the job available to rerun.
 Tests execute the workflow scripts against a synthetic HTTP stub without calling
 GitHub or the live intake service.
 
-## Deploy
-
-This repo is wired to a Vercel project under the `amantus` team. Production
-deploys flow from `main`; nothing else is needed.
-
-```bash
-vercel --prod --scope amantus
-```
-
-## Sibling repos
-
-- **ClawSweeper** (the bot itself) — <https://github.com/openclaw/clawsweeper>
-- **OpenClaw** — <https://github.com/openclaw/openclaw> · <https://openclaw.ai>
-- **ClawHub** — <https://github.com/openclaw/clawhub> · <https://clawhub.ai>
+See [Releasing](docs/releasing.md) for the separate source archive workflow.
 
 ## License
 

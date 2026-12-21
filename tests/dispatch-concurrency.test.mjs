@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-const workflow = readFileSync(new URL('../.github/workflows/clawsweeper-dispatch.yml', import.meta.url), 'utf8');
+import { workflow } from './workflow.mjs';
+
 const groupTemplate = workflow.match(/^  group: (.+)$/m)?.[1];
 const cancelExpression = workflow.match(/^  cancel-in-progress: \$\{\{ (.+) \}\}$/m)?.[1];
 assert.ok(groupTemplate, 'workflow concurrency group must exist');
@@ -24,12 +24,25 @@ function event(name, action, { item = 42, comment = 100, actor = 'maintainer' } 
   };
 }
 
-function evaluate(expression, github) {
+function evaluate(expression, github, steps) {
   return runInNewContext(expression, {
-    github,
+    github, steps,
     endsWith: (value, suffix) => value.toLowerCase().endsWith(suffix.toLowerCase()),
   }, { timeout: 1000 });
 }
+
+test('only admitted comments can reach shared intake, while metadata skips the filter', () => {
+  const condition = workflow.match(/Dispatch ClawSweeper event\n +if: \$\{\{ (.+) \}\}/)?.[1];
+  assert.ok(condition);
+  const admitted = (name, value) => evaluate(condition, event(name, 'edited'), {
+    comment_filter: { outputs: { is_command: value } },
+  });
+  assert.equal(admitted('issues'), true);
+  assert.equal(admitted('pull_request_target'), true);
+  assert.equal(admitted('issue_comment', 'true'), true);
+  assert.equal(admitted('issue_comment', 'false'), false);
+  assert.equal(admitted('issue_comment'), false);
+});
 
 function group(github) {
   return groupTemplate.replace(/\$\{\{ (.+?) \}\}/g, (_, expression) => evaluate(expression, github));

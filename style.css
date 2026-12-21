@@ -1,14 +1,6 @@
-/* ============================================================
-   ClawSweeper — abyssal archival logbook
-   Editorial dark theme. Hairlines, generous whitespace,
-   variable serif display, technical mono marginalia.
-   ============================================================ */
-
 :root {
   /* palette */
   --abyss:         #0a0e12;
-  --abyss-deep:    #07090c;
-  --surface:       #0f1419;
   --hairline:      #1d2630;
   --hairline-mute: #141a20;
 
@@ -18,7 +10,6 @@
   --text-dim:      #44505d;
 
   --amber:         #d4a574;
-  --amber-deep:    #b48656;
   --amber-dim:     #6e553a;
 
   /* type */
@@ -67,8 +58,6 @@ body {
   color: var(--text-display);
 }
 
-/* film grain --------------------------------------------------- */
-
 .grain {
   position: fixed;
   inset: 0;
@@ -80,8 +69,6 @@ body {
   mix-blend-mode: overlay;
 }
 
-/* ===== shell ================================================ */
-
 main {
   max-width: var(--max);
   margin: 0 auto;
@@ -89,8 +76,6 @@ main {
   position: relative;
   z-index: 1;
 }
-
-/* ===== hairlines ============================================ */
 
 .rule {
   border: 0;
@@ -106,8 +91,6 @@ main {
     var(--hairline) 94%,
     transparent 100%);
 }
-
-/* ===== hero ================================================= */
 
 .hero {
   position: relative;
@@ -219,8 +202,6 @@ main {
 .meta-key { color: var(--text-dim); }
 .meta-val { color: var(--text-mute); }
 
-/* ===== lanes ================================================ */
-
 .lanes {
   display: grid;
   grid-template-columns: 1fr 1px 1fr;
@@ -306,8 +287,6 @@ main {
   width: 1px;
 }
 
-/* ===== section labels ======================================= */
-
 .section-label {
   font-family: var(--mono);
   font-size: 0.74rem;
@@ -339,8 +318,6 @@ main {
   margin: 0 0 2.5rem;
   font-variation-settings: 'opsz' 72, 'SOFT' 30;
 }
-
-/* ===== rails (guardrails) =================================== */
 
 .rails {
   list-style: none;
@@ -397,8 +374,6 @@ main {
   font-variation-settings: 'opsz' 14;
 }
 
-/* ===== apparatus grid ======================================= */
-
 .apparatus-grid {
   list-style: none;
   margin: 0;
@@ -440,8 +415,6 @@ main {
   content: '◆';
 }
 
-/* ===== watch ================================================ */
-
 .watch-list {
   list-style: none;
   margin: 0;
@@ -478,8 +451,6 @@ main {
   color: var(--text-mute);
   text-transform: uppercase;
 }
-
-/* ===== footer =============================================== */
 
 .foot {
   margin-top: clamp(3rem, 6vw, 5rem);
@@ -546,8 +517,6 @@ main {
   outline-offset: 4px;
 }
 
-/* ===== page-load motion ===================================== */
-
 @media (prefers-reduced-motion: no-preference) {
   .plate,
   .title,
@@ -581,8 +550,6 @@ main {
     transition: none !important;
   }
 }
-
-/* ===== responsive =========================================== */
 
 @media (max-width: 760px) {
   body { font-size: 16px; }
