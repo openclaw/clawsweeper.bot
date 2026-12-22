@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clarify where to preview the landing page and which repository publishes the documentation at clawsweeper.bot.
+
 ## 1.1.1 — 2026-12-21
 
 **Highlights:** You can now retry a ClawSweeper dispatch if the connection drops after the server sends an HTTP error status.
