@@ -1,9 +1,12 @@
 # clawsweeper.bot
 
-The [ClawSweeper site](https://clawsweeper.bot) is static HTML and CSS.
-Vercel serves `index.html` and `style.css` directly from `main` using the
-headers in `vercel.json`. The [bot](https://github.com/openclaw/clawsweeper)
-lives in a separate repository.
+This repository contains a static landing page. Vercel builds it from
+`index.html` and `style.css` on `main` with the headers in `vercel.json`.
+Use the local preview below to check changes to this page.
+
+The [public documentation](https://clawsweeper.bot) comes from
+[openclaw/clawsweeper](https://github.com/openclaw/clawsweeper) via GitHub
+Pages. Make changes to the public documentation in that repository.
 
 ## Local preview
 
