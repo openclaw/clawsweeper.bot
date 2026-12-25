@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Schedule weekly GitHub Actions updates with a seven-day cooldown.
 - Clarify where to preview the landing page and which repository publishes the documentation at clawsweeper.bot.
 
 ## 1.1.1 — 2026-12-21
