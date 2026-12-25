@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # The source-release workflow uses independently reviewed commit pins.
+    allow:
+      - dependency-name: actions/checkout
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
